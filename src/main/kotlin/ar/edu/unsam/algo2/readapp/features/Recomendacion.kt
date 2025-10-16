@@ -1,21 +1,33 @@
 package ar.edu.unsam.algo2.readapp.features
 
+import LibroDTO
 import ar.edu.unsam.algo2.readapp.libro.Libro
-import ar.edu.unsam.algo2.readapp.observers.AgregarLibroObserver
 import ar.edu.unsam.algo2.readapp.repositorios.AvaliableInstance
 import ar.edu.unsam.algo2.readapp.usuario.Usuario
 
+import ar.edu.unsam.algo3.DTO.RecomendacionDTO
+import ar.edu.unsam.algo3.DTO.RecomendacionEditarDTO
+import ar.edu.unsam.algo3.DTO.ValoracionDTO
+
+import ar.edu.unsam.algo3.DTO.toDTO
+
+import ar.edu.unsam.algo3.services.ServiceLibros
+import ar.edu.unsam.algo3.services.ServiceUser
+
+
+//import ar.edu.unsam.algo3.dominio.RecommendationDTO
+
 
 class Recomendacion(
-    val creador: Usuario,
-    val librosRecomendados: MutableSet<Libro> = mutableSetOf(),
-    val titulo: String = "",
-    val contenido: String = "",
+    var creador: Usuario,
+    var librosRecomendados: MutableSet<Libro> = mutableSetOf(),
+    var titulo: String = "",
+    var contenido: String = "",
     var publica: Boolean = true,
     val valoraciones: MutableSet<Valoracion> = mutableSetOf()
 ): AvaliableInstance {
 
-
+    var puedeValorar:Boolean = false
 
     override var id:Int = -1//POR DEFAULT AL FINAL
     //////////////////////////////////////////////////////////////////
@@ -55,7 +67,7 @@ class Recomendacion(
     ///////////////////////////////////////////////////////////////////
     fun accesoPublico(): Boolean = this.publica
     fun esCreador(usuario: Usuario): Boolean = (usuario === creador)
-    private fun accesoPrivado(usuario: Usuario):Boolean = creador.esAmigoDe(usuario)
+    private fun accesoPrivado(usuario: Usuario):Boolean = creador.esAmigoDe(usuario) || this.esCreador(usuario)
     fun usuarioLeyoRecomendados(usuario: Usuario): Boolean = librosRecomendados.all{usuario.leido(it)}
     private fun usuarioLeyoAlgunRecomendado(usuario: Usuario):Boolean = librosRecomendados.any { libro -> usuario.librosLeidos.contains(libro) }
     fun unicoAutor(): Boolean =
@@ -69,9 +81,37 @@ class Recomendacion(
     ///////////////////////////////////////////////////////////////////
     fun editar(libroParaAgregar: Libro) { librosRecomendados.add(libroParaAgregar) }
 
+    fun agregarValroacion(valoracion: Valoracion){
+        this.valoraciones.add(valoracion)
+    }
+
+    fun actualizar(recomendacionActualizada: RecomendacionEditarDTO) {
+
+        this.titulo = recomendacionActualizada.titulo
+        this.publica = recomendacionActualizada.publica
+        this.contenido = recomendacionActualizada.contenido
+
+        // Obtener los autores antes de llamar a fromDTO
+        this.librosRecomendados = recomendacionActualizada.librosRecomendados.map { libroDTO ->
+            val autor = ServiceLibros.getById(libroDTO.id).autor  // Obtener el autor de algún servicio
+            libroDTO.fromDTO(libroDTO, autor)  // Pasar el autor a fromDTO
+        }.toMutableSet()
+        this.id = recomendacionActualizada.id
+    }
+
     //////////////////////////////////////////////////////////////////
     //////////            CALCULO
     ///////////////////////////////////////////////////////////////////
+
+    fun valoracionTotal() : Int = this.valoraciones.sumOf { it.valor }
+    fun valoracionPromedio(): Int {
+        return if (this.valoraciones.isEmpty()) {
+            0
+        } else {
+            this.valoracionTotal() / this.valoraciones.size
+        }
+    }
+
     fun tiempoNetoLectura(usuario: Usuario): Double {
         return this.tiempodeLectura(usuario) - this.tiempoQueSePuedeAhorrar(usuario)
     }
@@ -89,8 +129,36 @@ class Recomendacion(
         this.librosLeidosEnRecomendacion(usuario).sumOf { libro -> usuario.tiempoLecturaBase(libro) }
     private fun librosLeidosEnRecomendacion(usuario: Usuario) = librosRecomendados.filter{ libro -> usuario.leido(libro)}
 
-    override fun cumpleCriterioBusqueda(texto: String) =  creador.apellido === texto ||
-            librosRecomendados.any { libro -> libro.titulo.contains(texto) ||
-                    valoraciones.any { valoracion -> valoracion.comentario.contains(texto)}}
+    override fun cumpleCriterioBusqueda(texto: String):Boolean{
+        return  this.titulo.lowercase().contains(texto) ||
+                librosRecomendados.any { libro -> libro.titulo.lowercase().contains(texto)}
+    }
+
+//    override fun cumpleCriterioBusqueda(texto: String): Boolean =
+//        titulo.lowercase().contains(texto.lowercase())
+
+    fun toDTO(): RecomendacionDTO = RecomendacionDTO(
+        creador = this.creador.nombreApellido(creador),
+        librosRecomendados = parseLibro(librosRecomendados),
+        titulo = titulo,
+        contenido = contenido,
+        publica = publica,
+        valoraciones = parseValoraciones(valoraciones),
+        valoracionTotal = this.valoracionPromedio(),
+        id = this.id,
+        puedeValorar = this.puedeValorar
+    )
+
+
+    fun editarDTO(): RecomendacionEditarDTO = RecomendacionEditarDTO(
+        titulo = this.titulo,
+        contenido = this.contenido,
+        publica = publica,
+        librosRecomendados = parseLibro(librosRecomendados),
+        id = this.id
+    )
+    fun parseLibro(libros: MutableSet<Libro>): MutableSet<LibroDTO> = libros.map { it.toDTO() }.toMutableSet()
+
+    fun parseValoraciones(valoraciones: MutableSet<Valoracion>): MutableSet<ValoracionDTO> = valoraciones.map { it.toDTO() }.toMutableSet()
 }
 

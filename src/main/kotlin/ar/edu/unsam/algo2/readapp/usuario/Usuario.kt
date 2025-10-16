@@ -9,19 +9,23 @@ import ar.edu.unsam.algo2.readapp.libro.Lenguaje
 import ar.edu.unsam.algo2.readapp.libro.Libro
 import ar.edu.unsam.algo2.readapp.observers.AgregarLibroObserver
 import ar.edu.unsam.algo2.readapp.repositorios.AvaliableInstance
+import ar.edu.unsam.algo2.readapp.repositorios.Repositorio
 import excepciones.BusinessException
 import excepciones.RecomendacionException
 import java.time.LocalDate
 import java.time.Period
+import kotlin.math.roundToInt
 
 class Usuario(
+    var fotoPath: String = "",
     var nombre: String = "",
     var apellido: String = "",
     var alias: String = "",
     var fechaNacimiento: LocalDate = LocalDate.now(),
     var palabrasPorMinutos: Int = (5..250).random(),
     var direccionMail: String = "",
-    var lenguaje: Lenguaje = Lenguaje.values().random()
+    var lenguaje: Lenguaje = Lenguaje.entries.random(),
+    var email: String = "example@example.com"
 ) : AvaliableInstance {
 
     //Interfaces
@@ -36,11 +40,13 @@ class Usuario(
     val librosLeidos: MutableList<Libro> = mutableListOf() //List para cantidad con repetidos
     val cantidadVecesLeido: MutableList<Int> = mutableListOf()
     val librosALeer: MutableSet<Libro> = mutableSetOf()
-    val amigos: MutableList<Usuario> = mutableListOf()
+    var amigos: MutableList<Usuario> = mutableListOf()
     val recomendaciones: MutableList<Recomendacion> = mutableListOf()
     val recomendacionesAValorar: MutableList<Recomendacion> = mutableListOf()
     val recomendacionesValoradas: MutableMap<Recomendacion, Valoracion> = mutableMapOf()
 
+    var username: String = ""
+    var password: String = ""
 
     fun edad(): Int {
         return Period.between(this.fechaNacimiento, LocalDate.now()).years
@@ -56,7 +62,10 @@ class Usuario(
 
     fun esAmigoDe(usuario: Usuario): Boolean = this.amigos.contains(usuario)
     fun agregarAmigo(amigo: Usuario) {
-        amigos.add(amigo)
+        if (!this.esAmigoDe(amigo)) amigos.add(amigo)
+    }
+    fun eliminarAmigo(amigo: Usuario) {
+        amigos.remove(amigo)
     }
 
     ///////////////////////////////////////////////////////
@@ -69,6 +78,46 @@ class Usuario(
     fun factorDesafianteDe(libro: Libro) = if (libro.esDesafiante()) 2 else 1
     fun tiempoLecturaFinal(libro: Libro): Double =
         this.tiempoLecturaBase(libro) + tipoDeLector.tiempoDeLectura(this, libro)
+
+    fun tiempoLecturaPromedio(): Double {
+        if(librosLeidos.isNotEmpty()){
+            val valor = (librosLeidos.map { tiempoLecturaFinal(it) }.sum() / librosLeidos.size)
+            return (valor * 100).roundToInt() / 100.0
+        }
+        return 0.0
+    }
+
+    fun mostrarLibros(estado: Boolean): List<Libro> =
+        if (estado) librosLeidos.toList()
+        else librosALeer.toList()
+
+    fun agregarLibros(libros: List<Libro>, estado: Boolean): List<Libro> {
+        libros.forEach { libro ->
+            if (estado) {
+                librosALeer.remove(libro)
+                leer(libro)
+            } else {
+                librosALeer.add(libro)
+            }
+        }
+        return libros
+    }
+    fun eliminarLibros(libros : List<Libro>, estado : Boolean) : List<Libro> {
+        libros.forEach { libro ->
+            if(estado){
+                librosLeidos.remove(libro)
+            }else{
+                librosALeer.remove(libro)
+            }
+        }
+        return libros
+    }
+    fun agregarALeer(libros: List<Libro>): List<Libro> {
+        val librosNoExistentes = libros.filter { libro ->
+            libro !in librosALeer && libro !in librosLeidos
+        }
+        return librosNoExistentes
+    }
 
     fun leer(libro: Libro) {
         if (this.leido(libro)) cuantificarLibroLeido(libro)
@@ -98,6 +147,7 @@ class Usuario(
         librosALeer.add(libro)
     }
 
+
     ///////////////////////////////////////////////////////
     ///     RECOMENDACION
     ///////////////////////////////////////////////////////
@@ -121,7 +171,7 @@ class Usuario(
         this.recomendaciones.addLast(recomendacion)
     }
 
-    private fun eliminarRecomendacion(recomendacion: Recomendacion) {
+    fun eliminarRecomendacion(recomendacion: Recomendacion) {
         this.recomendaciones.remove(recomendacion)
     }
 
@@ -163,7 +213,8 @@ class Usuario(
     fun tieneLibrosPendientes(listaLibros: MutableSet<Libro>): Set<Libro> {
         return librosALeer.intersect(listaLibros)
     }
-    fun vetarAmigo(usuario: Usuario){
+
+    fun vetarAmigo(usuario: Usuario) {
         this.amigos.remove(usuario)
     }
 
@@ -177,7 +228,7 @@ class Usuario(
         this.crearValoracion(valor, comentario, recomendacion)
     }
 
-    private fun puedeCrearValoracion(recomendacion: Recomendacion) =
+    fun puedeCrearValoracion(recomendacion: Recomendacion) =
         this.recomendoValoracion(recomendacion) || !recomendacion.puedeDejarValoracion(this)
 
     private fun crearValoracion(valor: Int, comentario: String, recomendacion: Recomendacion) {
@@ -235,4 +286,6 @@ class Usuario(
     fun agregarObserver(observer: AgregarLibroObserver) {
         this.listaObservers.add(observer)
     }
+
+    fun nombreApellido(usuario: Usuario): String = "${usuario.nombre} ${usuario.apellido}"
 }

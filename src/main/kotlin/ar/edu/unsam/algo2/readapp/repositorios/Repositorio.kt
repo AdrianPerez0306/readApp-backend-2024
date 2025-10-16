@@ -1,6 +1,7 @@
 package ar.edu.unsam.algo2.readapp.repositorios
 
-import excepciones.BusinessException
+import excepciones.NotFoundException
+import org.springframework.stereotype.Component
 
 
 //Hace referencia a los objetos los cuales van a ser instancias en cada repositorio
@@ -14,8 +15,11 @@ interface AvaliableInstance {
 
 }
 
+@Component
 class Repositorio<T : AvaliableInstance> {
     var objetosEnMemoria: MutableSet<T> = mutableSetOf()
+
+
 
     fun create(objeto: T): Boolean {
         this.asignarID(objeto)
@@ -30,7 +34,7 @@ class Repositorio<T : AvaliableInstance> {
 
     private fun validarExistencia(id: Int) {
         if (!existeElemento(id)) {
-            throw BusinessException("no se encuentra")
+            throw NotFoundException("No existe objeto con ID: $id")
         }
     }
 
@@ -39,7 +43,7 @@ class Repositorio<T : AvaliableInstance> {
 
     //void
 //terminar implementacion
-    open fun update(objeto: T) {
+    fun update(objeto: T) {
         delete(objeto)
         objetosEnMemoria.add(objeto)
     }
@@ -49,10 +53,14 @@ class Repositorio<T : AvaliableInstance> {
         return objetosEnMemoria.first { it.id == objectID } //devuelve elemento o null
     }
 
-    fun search(texto: String): List<T> = objetosEnMemoria.filter { it.cumpleCriterioBusqueda(texto) }
+    fun search(texto: String): List<T> = objetosEnMemoria.filter { it.cumpleCriterioBusqueda(texto.lowercase()) }
 
     private fun asignarID(objeto: T) {
         objeto.id = objetosEnMemoria.size + 1
     }
+
+    fun getAll(): Set<T> = objetosEnMemoria
+
+    fun clearAll() = objetosEnMemoria.clear()
 
 }

@@ -2,6 +2,8 @@ package ar.edu.unsam.algo2.readapp.usuario
 
 import ar.edu.unsam.algo2.readapp.features.Recomendacion
 import ar.edu.unsam.algo2.readapp.libro.Libro
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonProperty
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///   ESTRUCTURA
@@ -30,8 +32,13 @@ import ar.edu.unsam.algo2.readapp.libro.Libro
 ///                          (el tiempo correspondiente a leer toda la serie de libros), este rango puede variar entre los distintos usuarios
 
 interface PerfilDeUsuario {
-    abstract fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean
+    fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean
     fun recomendacionEsInteresante(recomendacion: Recomendacion, usuario: Usuario) = condicion(recomendacion, usuario)
+
+    fun toList(): List<Any> = listOf(this)
+
+    @JsonProperty("tipoPerfil")
+    override fun toString(): String
 }
 
 object Precavido : PerfilDeUsuario {
@@ -41,26 +48,35 @@ object Precavido : PerfilDeUsuario {
             usuario
         )
 
+
     private fun tieneLibrosLeidosPorAmigo(recomendacion: Recomendacion, usuario: Usuario): Boolean =
         usuario.librosLeidosAmigos().intersect(recomendacion.librosRecomendados).isNotEmpty()
+
+    override fun toString(): String = "Precavido"
 }
 
 object Leedor : PerfilDeUsuario {
     override fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean = true
+
+    override fun toString(): String = "Leedor"
 }
 
 object Poliglota : PerfilDeUsuario {
     override fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean =
         recomendacion.cantidadDeLenguajes() >= 5
 
+    override fun toString(): String = "Poliglota"
 }
 
 object Nativista : PerfilDeUsuario {
     override fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean =
         recomendacion.librosRecomendados.any { it.lenguajeAutor() == (usuario.lenguaje) }
+
+    override fun toString(): String = "Nativista"
 }
 
 class Calculador(var rangoMin: Double, var rangoMax: Double) : PerfilDeUsuario {
+
 
     override fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean =
         recomendacion.tiempodeLectura(usuario) in this.rango()
@@ -74,11 +90,16 @@ class Calculador(var rangoMin: Double, var rangoMax: Double) : PerfilDeUsuario {
         this.rangoMin = rangoMin
         this.rangoMax = rangoMax
     }
+
+    override fun toString(): String = "Calculador"
+
 }
 
 object Demandante : PerfilDeUsuario {
     override fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean =
         recomendacion.valoraciones.any { it.valor in 4..5 }
+
+    override fun toString(): String = "Demandante"
 }
 
 object Experimentado : PerfilDeUsuario {
@@ -94,11 +115,15 @@ object Experimentado : PerfilDeUsuario {
 
     //Funcion que me devuelve una lista con los autores consagrados del libro
     private fun autoresConsagrados(libro: Libro) = libro.autor.esConsagrado()
+
+    override fun toString(): String = "Experimentado"
 }
 
 object Cambiante : PerfilDeUsuario {
 
+    @JsonIgnore
     val EDAD_MAX_LEEDOR: Int = 25
+
     override fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean =
         checkeoPerfil(usuario).condicion(recomendacion, usuario)
 
@@ -113,16 +138,25 @@ object Cambiante : PerfilDeUsuario {
 
     private fun esLeedor(usuario: Usuario): Boolean = usuario.edad() < EDAD_MAX_LEEDOR
 
+    override fun toString(): String = "Cambiante"
 }
 
-class Combinador(val perfiles : MutableSet<PerfilDeUsuario> ) : PerfilDeUsuario {
+class Combinador(
+    @JsonIgnore
+    val perfiles: MutableSet<PerfilDeUsuario>
+) : PerfilDeUsuario {
     override fun condicion(recomendacion: Recomendacion, usuario: Usuario): Boolean =
-        perfiles.all { it.condicion(recomendacion,usuario) }
+        perfiles.all { it.condicion(recomendacion, usuario) }
 
-    fun agregarPerfil(perfil : PerfilDeUsuario){
+    fun agregarPerfil(perfil: PerfilDeUsuario) {
         perfiles.add(perfil)
     }
-    fun eliminarPerfil(perfil : PerfilDeUsuario){
+
+    fun eliminarPerfil(perfil: PerfilDeUsuario) {
         perfiles.remove(perfil)
     }
+
+    override fun toList(): List<PerfilDeUsuario> = perfiles.toList()
+
+    override fun toString(): String = "Combinador"
 }

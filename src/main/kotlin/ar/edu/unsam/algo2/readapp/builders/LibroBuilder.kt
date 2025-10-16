@@ -4,6 +4,7 @@ import ar.edu.unsam.algo2.readapp.libro.Lenguaje
 import ar.edu.unsam.algo2.readapp.libro.Libro
 import ar.edu.unsam.algo2.readapp.builders.AutorBuilder
 import excepciones.BookException
+import kotlin.random.Random
 
 
 class LibroBuilder (val newLibro: Libro = Libro()) {
@@ -13,6 +14,9 @@ class LibroBuilder (val newLibro: Libro = Libro()) {
     }
     fun largo() = apply{
         newLibro.cantidadPaginas = Libro.PAGINAS_LIBRO_LARGO_MIN + 1
+    }
+    fun imagen(imagen : String) = apply {
+        newLibro.imagen = imagen
     }
     fun cantidadPalabras(palabras: Int) = apply {
         newLibro.cantidadPalabras = palabras
@@ -26,7 +30,9 @@ class LibroBuilder (val newLibro: Libro = Libro()) {
     fun ediciones(ediciones: Int)= apply {
         newLibro.ediciones = ediciones
     }
-
+    fun edicionesRandom()= apply {
+        newLibro.ediciones = Random.nextInt(0,20)
+    }
     fun ventasSemanales(ventas: Int)= apply {
         newLibro.ventasSemanales = ventas
     }
@@ -57,9 +63,21 @@ class LibroBuilder (val newLibro: Libro = Libro()) {
         return this
     }
 
+    fun traduccionesParaBestseller(cantidad: Int = 6)= apply {
+        val lenguajesRandom = Lenguaje.entries.toList().shuffled().take(cantidad).toMutableSet()
+        newLibro.traducciones = lenguajesRandom
+        return this
+    }
+
     fun popular() = apply {
         newLibro.ediciones = Libro.EDICIONES_MIN + 1
         this.traduccionesRandom()
+        return this
+    }
+
+    fun popularParaBestseller() = apply {
+        newLibro.ediciones = Libro.EDICIONES_MIN + 1
+        this.traduccionesParaBestseller()
         return this
     }
 
@@ -69,8 +87,18 @@ class LibroBuilder (val newLibro: Libro = Libro()) {
         return this
     }
 
+    fun bestSellerReact() = apply {
+        this.popularParaBestseller()
+        newLibro.ventasSemanales = Libro.VENTA_SEMANAL_MIN
+        return this
+    }
+
     fun complejo() = apply {
         newLibro.esComplejo = true
+    }
+
+    fun id(id:Int) = apply{
+        newLibro.id = id
     }
 
     fun build(): Libro {
